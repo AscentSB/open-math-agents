@@ -1,161 +1,156 @@
 import OMAReductions.R_WeierstrassCurve_Affine_Rat_weakBSD_R3_H2_R2_H2_R1_H2_R1
 import Mathlib
 
-/-! Quartic-to-infinitude proof by @theopavlove on the shared Left to Solve board.
-Reproduced from notes #632660, #632670, #632685, and #632712. -/
+namespace OMAf0
 
-namespace BSDQuarticInfinite8
+theorem v2_two : padicValRat 2 (2 : ℚ) = 1 := by
+  have h := padicValRat.self (p := 2) (by norm_num)
+  simpa using h
 
-open WeierstrassCurve WeierstrassCurve.Affine
-open scoped WithZero
+theorem v2_four : padicValRat 2 (4 : ℚ) = 2 := by
+  have h : (4 : ℚ) = (2 : ℚ) ^ 2 := by norm_num
+  rw [h, padicValRat.pow, v2_two]
+  norm_num
 
-abbrev curve (m : ℚ) : Affine ℚ := ⟨0, 0, 0, -m^2, 0⟩
+theorem curve_double (N x y : ℚ) (h : y ^ 2 = x ^ 3 - N ^ 2 * x) (hy : y ≠ 0) :
+    ((x ^ 2 + N ^ 2) * (x ^ 2 - 2 * N * x - N ^ 2) * (x ^ 2 + 2 * N * x - N ^ 2) / (8 * y ^ 3)) ^ 2
+      = ((x ^ 2 + N ^ 2) ^ 2 / (4 * y ^ 2)) ^ 3 - N ^ 2 * ((x ^ 2 + N ^ 2) ^ 2 / (4 * y ^ 2)) := by
+  have key1 : (x ^ 2 - 2 * N * x - N ^ 2) ^ 2 = (x ^ 2 + N ^ 2) ^ 2 - 4 * N * y ^ 2 := by rw [h]; ring
+  have key2 : (x ^ 2 + 2 * N * x - N ^ 2) ^ 2 = (x ^ 2 + N ^ 2) ^ 2 + 4 * N * y ^ 2 := by rw [h]; ring
+  have e : ((x ^ 2 + N ^ 2) * (x ^ 2 - 2 * N * x - N ^ 2) * (x ^ 2 + 2 * N * x - N ^ 2)) ^ 2
+      = (x ^ 2 + N ^ 2) ^ 2 * (((x ^ 2 + N ^ 2) ^ 2 - 4 * N * y ^ 2) * ((x ^ 2 + N ^ 2) ^ 2 + 4 * N * y ^ 2)) := by
+    rw [← key1, ← key2]; ring
+  rw [div_pow, e]
+  field_simp
+  ring
 
-lemma elliptic {m : ℚ} (hm : m ≠ 0) : (curve m).IsElliptic := by
-  rw [isElliptic_iff, isUnit_iff_ne_zero]
-  have h : (curve m).Δ = 64*m^6 := by
-    simp [WeierstrassCurve.Δ, b₂, b₄, b₆, b₈]
-    ring
-  rw [h]
-  positivity
+theorem v2_step (n : ℕ) (hn : n ≠ 0) (x y : ℚ) (h : y ^ 2 = x ^ 3 - (n : ℚ) ^ 2 * x)
+    (hv : padicValRat 2 x < 0) :
+    y ≠ 0 ∧ padicValRat 2 ((x ^ 2 + (n : ℚ) ^ 2) ^ 2 / (4 * y ^ 2)) = padicValRat 2 x - 2 := by
+  have hx : x ≠ 0 := by
+    rintro rfl
+    simp at hv
+  have hN : (n : ℚ) ≠ 0 := by exact_mod_cast hn
+  have hN2 : (n : ℚ) ^ 2 ≠ 0 := pow_ne_zero _ hN
+  have hx2 : x ^ 2 ≠ 0 := pow_ne_zero _ hx
+  have vN : (0 : ℤ) ≤ padicValRat 2 ((n : ℚ) ^ 2) := by
+    rw [padicValRat.pow, padicValRat.of_nat]
+    positivity
+  have vx2 : padicValRat 2 (x ^ 2) = 2 * padicValRat 2 x := by
+    rw [padicValRat.pow]; push_cast; ring
+  have hlt : padicValRat 2 (x ^ 2) < padicValRat 2 ((n : ℚ) ^ 2) := by rw [vx2]; linarith
+  have hsum : x ^ 2 + (n : ℚ) ^ 2 ≠ 0 := by positivity
+  have hdiff : x ^ 2 - (n : ℚ) ^ 2 ≠ 0 := by
+    intro h0
+    have : x ^ 2 = (n : ℚ) ^ 2 := by linarith
+    rw [this] at hlt
+    exact lt_irrefl _ hlt
+  have v1 : padicValRat 2 (x ^ 2 + (n : ℚ) ^ 2) = 2 * padicValRat 2 x := by
+    rw [padicValRat.add_eq_of_lt hsum hx2 hN2 hlt, vx2]
+  have v2 : padicValRat 2 (x ^ 2 - (n : ℚ) ^ 2) = 2 * padicValRat 2 x := by
+    have hneg : padicValRat 2 (x ^ 2) < padicValRat 2 (-(n : ℚ) ^ 2) := by
+      rw [padicValRat.neg]; exact hlt
+    have h' : x ^ 2 + -(n : ℚ) ^ 2 ≠ 0 := by rw [← sub_eq_add_neg]; exact hdiff
+    rw [sub_eq_add_neg, padicValRat.add_eq_of_lt h' hx2 (neg_ne_zero.mpr hN2) hneg, vx2]
+  have hy2 : y ^ 2 = x * (x ^ 2 - (n : ℚ) ^ 2) := by rw [h]; ring
+  have hy2ne : y ^ 2 ≠ 0 := by rw [hy2]; exact mul_ne_zero hx hdiff
+  have hy : y ≠ 0 := fun h0 => hy2ne (by rw [h0]; ring)
+  refine ⟨hy, ?_⟩
+  have vy : padicValRat 2 (y ^ 2) = 3 * padicValRat 2 x := by
+    rw [hy2, padicValRat.mul hx hdiff, v2]; ring
+  rw [padicValRat.div (pow_ne_zero _ hsum) (mul_ne_zero (by norm_num) hy2ne),
+    padicValRat.pow, padicValRat.mul (by norm_num) hy2ne, v1, vy, v2_four]
+  push_cast
+  ring
 
-lemma eqn {m x y : ℚ} : (curve m).Equation x y ↔ y^2 = x^3 - m^2*x := by
-  simp [curve, Affine.equation_iff, sub_eq_add_neg, mul_comm]
+theorem start_curve (n : ℕ) (r s w : ℚ) (hw : w ≠ 0)
+    (h : r * s * (r - s) * (r + s) = (n : ℚ) * w ^ 2) :
+    ((r ^ 2 + s ^ 2) * (r ^ 2 - 2 * r * s - s ^ 2) * (r ^ 2 + 2 * r * s - s ^ 2) / (8 * w ^ 3)) ^ 2
+      = (((r ^ 2 + s ^ 2) / (2 * w)) ^ 2) ^ 3 - (n : ℚ) ^ 2 * (((r ^ 2 + s ^ 2) / (2 * w)) ^ 2) := by
+  have hN : (n : ℚ) = r * s * (r - s) * (r + s) / w ^ 2 := by
+    field_simp
+    linarith
+  rw [hN]
+  field_simp
+  ring
 
-private instance two_prime_fact : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
-private noncomputable abbrev V := Rat.padicValuation 2
+theorem start_val (r s w : ℤ) (hw : w ≠ 0) (hodd : Odd (r - s)) :
+    padicValRat 2 ((((r : ℚ) ^ 2 + (s : ℚ) ^ 2) / (2 * (w : ℚ))) ^ 2) < 0 := by
+  have hc : ¬ (2 : ℤ) ∣ r ^ 2 + s ^ 2 := by
+    intro hd
+    have h1 : Even (r ^ 2 + s ^ 2) := (even_iff_two_dvd).mpr hd
+    have h2 : Odd (r ^ 2 + s ^ 2) := by
+      have : r ^ 2 + s ^ 2 = (r - s) ^ 2 + 2 * (r * s) := by ring
+      rw [this]
+      exact (hodd.pow).add_even (even_two_mul _)
+    exact (Int.not_even_iff_odd.mpr h2) h1
+  have hcne : ((r : ℚ) ^ 2 + (s : ℚ) ^ 2) ≠ 0 := by
+    intro h0
+    apply hc
+    have : (r ^ 2 + s ^ 2 : ℤ) = 0 := by exact_mod_cast h0
+    rw [this]; exact dvd_zero _
+  have hwq : (w : ℚ) ≠ 0 := by exact_mod_cast hw
+  have vc : padicValRat 2 ((r : ℚ) ^ 2 + (s : ℚ) ^ 2) = 0 := by
+    have : ((r : ℚ) ^ 2 + (s : ℚ) ^ 2) = ((r ^ 2 + s ^ 2 : ℤ) : ℚ) := by push_cast; ring
+    rw [this, padicValRat.of_int]
+    exact_mod_cast padicValInt.eq_zero_of_not_dvd hc
+  have vw : (0 : ℤ) ≤ padicValRat 2 (w : ℚ) := by
+    rw [padicValRat.of_int]; positivity
+  have v2 : padicValRat 2 (2 : ℚ) = 1 := v2_two
+  rw [padicValRat.pow,
+    padicValRat.div hcne (mul_ne_zero (by norm_num) hwq),
+    padicValRat.mul (by norm_num) hwq, vc, v2]
+  push_cast
+  linarith
 
-private lemma odd_val {a : ℤ} (ha : ¬ (2 : ℤ) ∣ a) : V (a : ℚ) = 1 := by
-  rw [Rat.padicValuation_cast]
-  exact Int.padicValuation_eq_one_iff.mpr ha
+theorem main (n : ℕ) (hn : n ≠ 0) (r s w : ℤ) (hs : 0 < s) (hsr : s < r) (hodd : Odd (r - s))
+    (h : r * s * (r - s) * (r + s) = (n : ℤ) * w ^ 2) :
+    {p : ℚ × ℚ | p.2 ^ 2 = p.1 ^ 3 - (n : ℚ) ^ 2 * p.1}.Infinite := by
+  have hw : w ≠ 0 := by
+    rintro rfl
+    have hpos : 0 < r * s * (r - s) * (r + s) := by
+      have h1 : 0 < r := by linarith
+      have h2 : 0 < r - s := by linarith
+      positivity
+    rw [h] at hpos
+    simp at hpos
+  have hwq : (w : ℚ) ≠ 0 := by exact_mod_cast hw
+  have hq : (r : ℚ) * s * (r - s) * (r + s) = (n : ℚ) * (w : ℚ) ^ 2 := by exact_mod_cast h
+  let step : ℚ × ℚ → ℚ × ℚ := fun p =>
+    ((p.1 ^ 2 + (n : ℚ) ^ 2) ^ 2 / (4 * p.2 ^ 2),
+      (p.1 ^ 2 + (n : ℚ) ^ 2) * (p.1 ^ 2 - 2 * (n : ℚ) * p.1 - (n : ℚ) ^ 2) *
+        (p.1 ^ 2 + 2 * (n : ℚ) * p.1 - (n : ℚ) ^ 2) / (8 * p.2 ^ 3))
+  let p0 : ℚ × ℚ := ((((r : ℚ) ^ 2 + (s : ℚ) ^ 2) / (2 * (w : ℚ))) ^ 2,
+    ((r : ℚ) ^ 2 + (s : ℚ) ^ 2) * ((r : ℚ) ^ 2 - 2 * r * s - (s : ℚ) ^ 2) *
+      ((r : ℚ) ^ 2 + 2 * r * s - (s : ℚ) ^ 2) / (8 * (w : ℚ) ^ 3))
+  let f : ℕ → ℚ × ℚ := fun j => step^[j] p0
+  have inv : ∀ j, (f j).2 ^ 2 = (f j).1 ^ 3 - (n : ℚ) ^ 2 * (f j).1 ∧ padicValRat 2 (f j).1 < 0 := by
+    intro j
+    induction j with
+    | zero => exact ⟨start_curve n r s w hwq hq, start_val r s w hw hodd⟩
+    | succ j ih =>
+      obtain ⟨hy, hv⟩ := v2_step n hn _ _ ih.1 ih.2
+      have hf : f (j + 1) = step (f j) := Function.iterate_succ_apply' step j p0
+      rw [hf]
+      refine ⟨curve_double _ _ _ ih.1 hy, ?_⟩
+      show padicValRat 2 (((f j).1 ^ 2 + (n : ℚ) ^ 2) ^ 2 / (4 * (f j).2 ^ 2)) < 0
+      rw [hv]; linarith [ih.2]
+  have anti : StrictAnti fun j => padicValRat 2 (f j).1 := by
+    apply strictAnti_nat_of_succ_lt
+    intro j
+    obtain ⟨_, hv⟩ := v2_step n hn _ _ (inv j).1 (inv j).2
+    have hf : f (j + 1) = step (f j) := Function.iterate_succ_apply' step j p0
+    show padicValRat 2 (f (j + 1)).1 < padicValRat 2 (f j).1
+    rw [hf]
+    show padicValRat 2 (((f j).1 ^ 2 + (n : ℚ) ^ 2) ^ 2 / (4 * (f j).2 ^ 2)) < _
+    rw [hv]; linarith
+  have inj : Function.Injective f := by
+    intro a b hab
+    exact anti.injective (by simp only [hab])
+  exact Set.infinite_of_injective_forall_mem inj (fun j => (inv j).1)
 
-private lemma even_val {a : ℤ} (ha : (2 : ℤ) ∣ a) : V (a : ℚ) < 1 := by
-  rw [Rat.padicValuation_cast]
-  exact Int.padicValuation_lt_one_iff.mpr ha
-
-noncomputable def xval {m : ℚ} : (curve m).Point → ℤᵐ⁰
-  | .zero => 0
-  | .some x _ _ => V x
-
-private lemma plus_val {m x : ℚ} (h : V m < V x) : V (x^2 + m^2) = V x ^ 2 := by
-  rw [V.map_add_eq_of_lt_left, map_pow]
-  simp only [map_pow]
-  exact pow_lt_pow_left₀ h zero_le (by decide : (2:ℕ) ≠ 0)
-
-private lemma minus_val {m x : ℚ} (h : V m < V x) : V (x^2 - m^2) = V x ^ 2 := by
-  rw [V.map_sub_eq_of_lt_left, map_pow]
-  simp only [map_pow]
-  exact pow_lt_pow_left₀ h zero_le (by decide : (2:ℕ) ≠ 0)
-
-private lemma v_four_pos : 0 < V (4 : ℚ) := by
-  exact zero_lt_iff.mpr (V.ne_zero_iff.mpr (by norm_num))
-
-private lemma v_four_lt : V (4 : ℚ) < 1 := by
-  simpa using (even_val (a := 4) (by decide))
-
-private lemma double_x {m x y : ℚ} (h : y^2 = x^3-m^2*x) (hy : y ≠ 0)
-    (hn : y ≠ (curve m).negY x y) :
-    (curve m).addX x x ((curve m).slope x x y y) = (x^2+m^2)^2/(4*y^2) := by
-  have key : (3*x^2-m^2)^2-8*x*y^2 = (x^2+m^2)^2 := by linear_combination -8*x*h
-  rw [Affine.slope_of_Y_ne rfl hn]
-  simp only [Affine.addX, Affine.negY, zero_mul, sub_zero, add_zero, mul_zero]
-  rw [show y - -y = 2*y by ring, ← sub_eq_add_neg]
-  calc
-    ((3*x^2-m^2)/(2*y))^2-x-x = ((3*x^2-m^2)^2-8*x*y^2)/(4*y^2) := by field_simp; ring
-    _ = _ := by rw [key]
-
-lemma doubling_strict {m : ℚ} [(curve m).IsElliptic] (P : (curve m).Point)
-    (h : V m < xval P) : xval P < xval (P+P) := by
-  cases P with
-  | zero => exact (not_lt_of_ge zero_le h).elim
-  | some x y nonsing =>
-    change V m < V x at h
-    have hvx : 0 < V x := lt_of_le_of_lt zero_le h
-    have he : y^2 = x^3-m^2*x := eqn.mp nonsing.1
-    have hyv : V (y^2) = V x ^ 3 := by
-      rw [he, show x^3-m^2*x = x*(x^2-m^2) by ring, map_mul, minus_val h, pow_succ' (V x) 2]
-    have hy : y ≠ 0 := by
-      rintro rfl
-      simp at hyv
-      exact (pow_ne_zero _ hvx.ne') hyv.symm
-    have hn : y ≠ (curve m).negY x y := by
-      simp only [Affine.negY, zero_mul, sub_zero]
-      exact fun h ↦ hy (by linarith)
-    rw [Point.add_self_of_Y_ne hn]
-    change V x < V ((curve m).addX x x ((curve m).slope x x y y))
-    rw [double_x he hy hn, map_div₀, map_pow, plus_val h, map_mul, hyv]
-    calc
-      V x < V x / V 4 := (lt_div_iff₀ v_four_pos).mpr (by simpa using mul_lt_mul_of_pos_left v_four_lt hvx)
-      _ = (V x ^ 2)^2 / (V 4 * V x ^ 3) := by
-        rw [← mul_div_mul_right (V x) (V 4) (pow_ne_zero 3 hvx.ne')]
-        rw [← pow_succ', ← pow_mul]
-
-lemma infinite_of_dominant_x {m : ℚ} [(curve m).IsElliptic] (P : (curve m).Point)
-    (h : V m < xval P) : Infinite (curve m).Point := by
-  let Q : ℕ → (curve m).Point := Nat.rec P (fun _ Q ↦ Q + Q)
-  have ha (k : ℕ) : V m < xval (Q k) := by
-    induction k with
-    | zero => exact h
-    | succ k ih => exact ih.trans (doubling_strict _ ih)
-  have hmono : StrictMono (fun k ↦ xval (Q k)) := strictMono_nat_of_lt_succ fun k ↦ doubling_strict _ (ha k)
-  exact Infinite.of_injective Q fun i j hij ↦ hmono.injective (congrArg xval hij)
-
-private lemma val_ratio {m : ℚ} (hm : m ≠ 0) {a b : ℤ} (hb0 : b ≠ 0)
-    (ha : ¬ (2:ℤ) ∣ a) (hb : (2:ℤ) ∣ b) : V m < V (m * (a : ℚ) / (b : ℚ)) := by
-  rw [map_div₀, map_mul, odd_val ha, mul_one]
-  have hm' : 0 < V m := zero_lt_iff.mpr (V.ne_zero_iff.mpr hm)
-  have hb' : 0 < V (b : ℚ) := zero_lt_iff.mpr (V.ne_zero_iff.mpr (by exact_mod_cast hb0))
-  exact (lt_div_iff₀ hb').mpr (by simpa using mul_lt_mul_of_pos_left (even_val hb) hm')
-
-set_option maxHeartbeats 800000 in
-theorem infinite_of_quartic {n : ℕ} (hn : n ≠ 0) {r s w : ℤ} (hs : 0 < s) (hr : s < r)
-    (hodd : Odd (r-s)) (h : r*s*(r-s)*(r+s) = (n:ℤ)*w^2) : Infinite (curve (n:ℚ)).Point := by
-  let m := (n:ℚ)
-  have hm : m ≠ 0 := by dsimp only [m]; exact_mod_cast hn
-  have : (curve m).IsElliptic := elliptic hm
-  have hr0 : r ≠ 0 := by omega
-  have hs0 : s ≠ 0 := by omega
-  have hQ : (r:ℚ)*s*((r:ℚ)-s)*((r:ℚ)+s) = m*(w:ℚ)^2 := by
-    dsimp only [m]
-    exact_mod_cast h
-  have hpar : (¬ (2:ℤ) ∣ r) ∧ (2:ℤ) ∣ s ∨ (2:ℤ) ∣ r ∧ ¬ (2:ℤ) ∣ s := by
-    obtain ⟨k,hk⟩ := hodd
-    omega
-  rcases hpar with ⟨hra, hsb⟩ | ⟨hrb, hsa⟩
-  · let x := m * (r:ℚ) / (s:ℚ)
-    let y := m^2 * (w:ℚ) / (s:ℚ)^2
-    have he : y^2 = x^3-m^2*x := by
-      dsimp only [x,y]
-      field_simp [show (s:ℚ) ≠ 0 by exact_mod_cast hs0]
-      linear_combination -hQ
-    let P : (curve m).Point := Point.mk (eqn.mpr he)
-    exact infinite_of_dominant_x P (val_ratio hm hs0 hra hsb)
-  · let x := -(m * (s:ℚ) / (r:ℚ))
-    let y := m^2 * (w:ℚ) / (r:ℚ)^2
-    have he : y^2 = x^3-m^2*x := by
-      dsimp only [x,y]
-      field_simp [show (r:ℚ) ≠ 0 by exact_mod_cast hr0]
-      linear_combination -hQ
-    let P : (curve m).Point := Point.mk (eqn.mpr he)
-    apply infinite_of_dominant_x P
-    change V m < V (-(m * (s:ℚ) / (r:ℚ)))
-    rw [Valuation.map_neg]
-    exact val_ratio hm hr0 hsa hrb
-
-private def affineEquiv (n : ℕ) (hn : n ≠ 0) :
-    (curve (n:ℚ)).Point ≃ Option {p : ℚ × ℚ // p.2^2 = p.1^3 - (n:ℚ)^2*p.1} := by
-  have hr : (n:ℚ) ≠ 0 := by exact_mod_cast hn
-  letI := elliptic hr
-  exact ((curve (n:ℚ)).pointEquiv).trans
-    (Equiv.subtypeEquivProp (by funext xy; exact propext eqn)).optionCongr
-
-end BSDQuarticInfinite8
-
-open BSDQuarticInfinite8
+end OMAf0
 
 theorem OMA.solution : OMA.R_WeierstrassCurve_Affine_Rat_weakBSD_R3_H2_R2_H2_R1_H2_R1.H4 := by
-  intro n hn r s w hs hr ho he
-  have h := infinite_of_quartic hn hs hr ho he
-  intro hf
-  letI : Finite {p : ℚ × ℚ // p.2^2 = p.1^3 - (n:ℚ)^2*p.1} := hf.to_subtype
-  exact (not_finite_iff_infinite.mpr h) (Finite.of_equiv _ (affineEquiv n hn).symm)
+  intro n hn r s w hs hsr hodd h
+  exact OMAf0.main n hn r s w hs hsr hodd h
